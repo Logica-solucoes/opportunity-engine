@@ -34,3 +34,7 @@ backup/
 # Sensitive data and inputs
 #detected_events.csv
 #inputs/
+
+# Keep everything under patches/, including *.md
+!patches/
+!patches/**

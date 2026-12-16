@@ -83,13 +83,20 @@ def load_and_prepare_data(config):
         if 'generic_trends_file_path' in config and config['generic_trends_file_path']:
             try:
                 trends_df = pd.read_csv(config['generic_trends_file_path'], thousands=',')
-                trends_df.rename(columns={
-                    trends_map.get('date_col', 'Start Date'): 'Date',
-                    trends_map.get('trends_col', 'Ad Opportunities'): 'Generic Searches'
-                }, inplace=True)
+                # [2CONTROLES] aceita 'trends_cols' (lista) além de 'trends_col'.
+                # O 1º controle vira 'Generic Searches' (compatível com o motor original);
+                # os demais viram 'Generic <nome>'. Todos entram no baseline.
+                cols_ctrl = trends_map.get('trends_cols') or [trends_map.get('trends_col', 'Ad Opportunities')]
+                ren = {trends_map.get('date_col', 'Start Date'): 'Date'}
+                nomes_ctrl = []
+                for i, c in enumerate(cols_ctrl):
+                    novo = 'Generic Searches' if i == 0 else f'Generic {c}'
+                    ren[c] = novo; nomes_ctrl.append(novo)
+                trends_df.rename(columns=ren, inplace=True)
                 trends_df['Date'] = robust_date_parsing(trends_df['Date'], date_format=date_formats.get('generic_trends_file'))
                 trends_df.dropna(subset=['Date'], inplace=True)
-                trends_df = trends_df[['Date', 'Generic Searches']].sort_values(by='Date').reset_index(drop=True)
+                trends_df = trends_df[['Date'] + nomes_ctrl].sort_values(by='Date').reset_index(drop=True)
+                print(f"   - INFO: controles no baseline: {nomes_ctrl}")
             except FileNotFoundError:
                 print("   - WARNING: Generic trends file not found. Continuing without trends data.")
                 trends_df = pd.DataFrame(columns=['Date', 'Generic Searches'])

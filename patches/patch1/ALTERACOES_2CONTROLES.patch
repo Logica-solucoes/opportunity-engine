@@ -1,0 +1,39 @@
+--- a/scripts/data_preprocessor.py	2026-12-03 07:25:28.885458307 -0300
++++ b/scripts/data_preprocessor.py	2026-12-10 11:02:02.570148971 -0300
+@@ -83,13 +83,20 @@
+         if 'generic_trends_file_path' in config and config['generic_trends_file_path']:
+             try:
+                 trends_df = pd.read_csv(config['generic_trends_file_path'], thousands=',')
+-                trends_df.rename(columns={
+-                    trends_map.get('date_col', 'Start Date'): 'Date',
+-                    trends_map.get('trends_col', 'Ad Opportunities'): 'Generic Searches'
+-                }, inplace=True)
++                # [2CONTROLES] aceita 'trends_cols' (lista) além de 'trends_col'.
++                # O 1º controle vira 'Generic Searches' (compatível com o motor original);
++                # os demais viram 'Generic <nome>'. Todos entram no baseline.
++                cols_ctrl = trends_map.get('trends_cols') or [trends_map.get('trends_col', 'Ad Opportunities')]
++                ren = {trends_map.get('date_col', 'Start Date'): 'Date'}
++                nomes_ctrl = []
++                for i, c in enumerate(cols_ctrl):
++                    novo = 'Generic Searches' if i == 0 else f'Generic {c}'
++                    ren[c] = novo; nomes_ctrl.append(novo)
++                trends_df.rename(columns=ren, inplace=True)
+                 trends_df['Date'] = robust_date_parsing(trends_df['Date'], date_format=date_formats.get('generic_trends_file'))
+                 trends_df.dropna(subset=['Date'], inplace=True)
+-                trends_df = trends_df[['Date', 'Generic Searches']].sort_values(by='Date').reset_index(drop=True)
++                trends_df = trends_df[['Date'] + nomes_ctrl].sort_values(by='Date').reset_index(drop=True)
++                print(f"   - INFO: controles no baseline: {nomes_ctrl}")
+             except FileNotFoundError:
+                 print("   - WARNING: Generic trends file not found. Continuing without trends data.")
+                 trends_df = pd.DataFrame(columns=['Date', 'Generic Searches'])
+--- a/scripts/analysis.py	2026-12-03 07:25:28.883541838 -0300
++++ b/scripts/analysis.py	2026-12-10 11:02:02.570752941 -0300
+@@ -327,7 +327,7 @@
+     country_code = config.get('country_code', 'BR')
+     model_data_featured = create_calendar_features(model_data.copy(), country_code=country_code)
+     
+-    baseline_features = [col for col in model_data_featured.columns if 'day_' in col or col in ['is_weekend', 'is_payday_period', 'is_holiday', 'Generic Searches']]
++    baseline_features = [col for col in model_data_featured.columns if 'day_' in col or col in ['is_weekend', 'is_payday_period', 'is_holiday'] or col.startswith('Generic ')]  # [2CONTROLES] todos os controles
+     X_base = model_data_featured[baseline_features]
+     X_base = sm.add_constant(X_base)
+     y_base = model_data_featured['kpi']

@@ -327,7 +327,7 @@ def _train_response_model(model_data, product_group, config):
     country_code = config.get('country_code', 'BR')
     model_data_featured = create_calendar_features(model_data.copy(), country_code=country_code)
     
-    baseline_features = [col for col in model_data_featured.columns if 'day_' in col or col in ['is_weekend', 'is_payday_period', 'is_holiday', 'Generic Searches']]
+    baseline_features = [col for col in model_data_featured.columns if 'day_' in col or col in ['is_weekend', 'is_payday_period', 'is_holiday'] or col.startswith('Generic ')]  # [2CONTROLES] todos os controles
     X_base = model_data_featured[baseline_features]
     X_base = sm.add_constant(X_base)
     y_base = model_data_featured['kpi']
